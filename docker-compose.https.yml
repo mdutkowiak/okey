@@ -1,0 +1,17 @@
+# Tylko gdy na mini PC NIE ma jeszcze reverse proxy (porty 80 i 443 są wolne).
+# Caddy sam pobiera i odnawia certyfikat HTTPS.
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: okey-caddy
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${OKEY_DOMAIN:-okey.daqu.eu} --to okey:8080
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+    depends_on:
+      - okey
+volumes:
+  caddy_data:

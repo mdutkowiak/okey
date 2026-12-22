@@ -1,0 +1,6 @@
+.git
+.github
+engine
+test
+*.md
+docker-compose*.yml

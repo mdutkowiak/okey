@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Okey – podpowiedzi do karcianki</title>
+<meta name="description" content="Podpowiada najlepszy ruch w karciance Okey z Metin2.">
+<meta name="theme-color" content="#1d3a36">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Okey</h1>
+  <label class="pts">Punkty <input id="pts" type="number" min="0" max="990" step="10" value="0" inputmode="numeric"></label>
+  <p class="left"><b id="deckn">24</b> w talii</p>
+  <div class="tools">
+    <button id="undo" title="Ctrl+Z">Cofnij</button>
+    <button id="redo" title="Ctrl+Y">Ponów</button>
+    <button id="new">Nowa partia</button>
+  </div>
+</header>
+<main>
+  <section class="table" aria-label="Karty">
+    <div id="hand" class="hand"></div>
+    <p id="prompt" class="prompt" role="status"></p>
+    <div id="board" class="board"></div>
+    <p class="hint">Klik: karta na rękę lub z powrotem do talii. Prawy klik: karta już zużyta.</p>
+  </section>
+  <section class="advice" aria-label="Podpowiedź">
+    <div id="advice" aria-live="polite"></div>
+    <fieldset class="goal">
+      <legend>Na czym Ci zależy?</legend>
+      <label><input type="radio" name="goal" value="silver" checked><span>Najpierw 300</span></label>
+      <label><input type="radio" name="goal" value="even"><span>Po równo</span></label>
+      <label><input type="radio" name="goal" value="gold"><span>Najpierw 400</span></label>
+      <label><input type="radio" name="goal" value="avg"><span>Średni wynik</span></label>
+      <p id="goaltxt"></p>
+    </fieldset>
+  </section>
+</main>
+<noscript>Ta strona wymaga włączonego JavaScriptu.</noscript>
+<script src="app.js"></script>
+</body>
+</html>

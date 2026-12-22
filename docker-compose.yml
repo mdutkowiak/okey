@@ -1,0 +1,11 @@
+services:
+  okey:
+    build: .
+    image: okey:latest
+    container_name: okey
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    ports:
+      - "${OKEY_PORT:-8085}:8080"
