@@ -15,6 +15,7 @@
   <label class="pts">Punkty <input id="pts" type="number" min="0" max="990" step="10" value="0" inputmode="numeric"></label>
   <p class="left"><b id="deckn">24</b> w talii</p>
   <div class="tools">
+    <a href="historia">Historia</a>
     <button id="undo" title="Ctrl+Z">Cofnij</button>
     <button id="redo" title="Ctrl+Y">Ponów</button>
     <button id="new">Nowa partia</button>
@@ -25,7 +26,7 @@
     <div id="hand" class="hand"></div>
     <p id="prompt" class="prompt" role="status"></p>
     <div id="board" class="board"></div>
-    <p class="hint">Klik: karta na rękę lub z powrotem do talii. Prawy klik: karta już zużyta.</p>
+    <p class="hint">Klik: karta na rękę lub z powrotem do talii. Prawy klik: wyrzuć kartę z ręki albo oznacz kartę z talii jako zużytą.</p>
   </section>
   <section class="advice" aria-label="Podpowiedź">
     <div id="advice" aria-live="polite"></div>
@@ -39,7 +40,17 @@
     </fieldset>
   </section>
 </main>
+<dialog id="ask">
+  <form method="dialog">
+    <h2>Zapisać wynik?</h2>
+    <p id="asktxt"></p>
+    <button class="do" value="save">Zapisz i zacznij nową</button>
+    <button value="drop">Odrzuć partię</button>
+    <button value="">Wróć do gry</button>
+  </form>
+</dialog>
 <noscript>Ta strona wymaga włączonego JavaScriptu.</noscript>
+<script src="history.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

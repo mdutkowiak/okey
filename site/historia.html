@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Historia partii – Okey</title>
+<meta name="theme-color" content="#1d3a36">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Historia partii</h1>
+  <div class="tools"><a href="./">Wróć do gry</a></div>
+</header>
+<main class="hist">
+  <section class="slip" id="mine" aria-labelledby="h-mine"><h2 id="h-mine">Twoje partie</h2><div class="out"><p class="why">Wczytuję…</p></div></section>
+  <section class="slip" id="every" aria-labelledby="h-every"><h2 id="h-every">Wszyscy gracze</h2><div class="out"><p class="why">Wczytuję…</p></div></section>
+  <section class="slip wide" id="list"></section>
+  <section class="notes">
+    <label class="share"><input type="checkbox" id="share"> Dodawaj moje partie do wspólnych statystyk</label>
+    <p>Do wspólnych statystyk trafiają tylko karty, ruchy, wynik i data. Aplikacja nie zapisuje, kto grał ani z jakiego adresu IP. Twoja lista partii jest zapisana w tej przeglądarce, więc na innym urządzeniu jej nie zobaczysz.</p>
+    <h2>Jak sprawdzam uczciwość</h2>
+    <p>Przed każdym dobraniem wiadomo, jakie karty zostały w talii, więc da się policzyć, jak często powinna przychodzić karta, która od razu daje układ w jednym kolorze. Drugi test sprawdza, czy któraś karta nie przychodzi stale za wcześnie albo za późno. Przy uczciwej talii drobne odchylenie pokaże się mniej więcej raz na 20 sprawdzeń, a poważne raz na 1000. Pomyłki w klikaniu też mogą zniekształcić wynik.</p>
+  </section>
+</main>
+<noscript>Ta strona wymaga włączonego JavaScriptu.</noscript>
+<script src="history.js"></script>
+<script type="module" src="historia.js"></script>
+</body>
+</html>

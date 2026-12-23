@@ -1,7 +1,7 @@
 # Okey – podpowiedzi do karcianki z Metin2
 
 Strona, która na bieżąco podpowiada najlepszy ruch: co zagrać, co wyrzucić i co zrobić po dobraniu każdej karty.
-Wszystko liczy się w przeglądarce, więc serwer tylko wysyła pliki i wystarczy mu bardzo słaby sprzęt.
+Podpowiedzi liczą się w przeglądarce. Serwer wysyła pliki i zbiera anonimowe wyniki partii, więc wystarczy mu bardzo słaby sprzęt.
 
 ## Uruchomienie na mini PC
 
@@ -30,7 +30,7 @@ Gdy proxy samo działa w Dockerze, `localhost` oznacza w nim jego własny konten
 docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
 ```
 
-Strona nie ma logowania. Każdy, kto zna adres, może jej używać, ale nie ma na niej żadnych danych: stan partii zapisuje się tylko w przeglądarce.
+Strona nie ma logowania, więc każdy, kto zna adres, może jej używać i dopisywać partie do wspólnych statystyk.
 
 ## Aktualizacja
 
@@ -39,6 +39,18 @@ git pull && docker compose up -d --build
 ```
 
 W wariancie z Caddy dodaj do drugiego polecenia te same dwa parametry `-f`.
+
+## Historia i wspólne statystyki
+
+Zakończona partia trafia do historii w przeglądarce gracza oraz, jeśli tego nie wyłączył, do wspólnych statystyk (karty, ruchy, wynik i data; bez adresu IP). Serwer odtwarza każdą partię i odrzuca te, które łamią zasady gry. Nie odróżni jednak prawdziwej partii od zmyślonej, ale poprawnej.
+
+Dane leżą w wolumenie Dockera `okey_data` i przetrwają aktualizacje. **Nie usuwaj go** (`docker compose down -v` kasuje historię). Kopia zapasowa:
+
+```sh
+docker compose cp okey:/data/games.jsonl ./games-kopia.jsonl
+```
+
+Serwer przyjmuje do 120 zmian na godzinę z jednego adresu (`GAMES_PER_HOUR`). Reverse proxy powinno przekazywać nagłówek `X-Real-IP`, inaczej limit będzie wspólny dla wszystkich.
 
 ## Jak używać
 
@@ -62,5 +74,7 @@ Progi: 300 pkt to srebrna skrzynia, 400 pkt złota.
 - `engine/build.sh` – przebudowa `site/okey.wasm` po zmianie silnika
 - `engine/train.c` – trening sieci od zera (ok. 45 minut na tryb gry; polecenie jest na początku pliku)
 - `test/compare.c` – symulowane partie: obecna wersja kontra poprzednia
-- `test/browser.py URL` – test w przeglądarce (Playwright)
+- `node test/stats.mjs` – sprawdza test uczciwości na symulowanych taliach
+- `test/server.mjs`, `test/history.py` – testy API i historii; dopisują partie, więc uruchamiaj je tylko na osobnej, testowej bazie (`DATA_DIR=/tmp/test PORT=8080 node server.mjs`)
+- `test/browser.py URL` – test podpowiedzi w przeglądarce (Playwright); też dopisuje partię
 - Fonty Grenze i Asap są na licencji OFL (`site/fonts/`)

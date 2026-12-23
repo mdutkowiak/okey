@@ -10,7 +10,8 @@ const GOALS = {
 const col = x => x >> 3, num = x => (x & 7) + 1, mask = a => a.reduce((m, x) => m | 1 << x, 0);
 const DECK = 0, HAND = 1, GONE = 2;
 
-const fresh = () => ({ st: Array(24).fill(DECK), hand: [], pts: 0 });
+// log: przebieg partii do historii; odd: partia wprowadzona od środka, więc niekompletna
+const fresh = () => ({ st: Array(24).fill(DECK), hand: [], pts: 0, id: Games.id(), log: [{ d: [], m: null, n: 5 }], odd: false });
 let S = fresh(), past = [], future = [], goal = 'silver';
 let res = null, id = 0, worker = null, busy = false;
 
@@ -18,13 +19,13 @@ let res = null, id = 0, worker = null, busy = false;
 const save = () => { try { localStorage.okey = JSON.stringify({ S, goal }); } catch {} };
 try {
   const o = JSON.parse(localStorage.okey || 'null');
-  if (o?.S?.st?.length === 24 && Array.isArray(o.S.hand)) S = o.S;
+  if (o?.S?.st?.length === 24 && Array.isArray(o.S.hand)) S = o.S.log ? o.S : { ...fresh(), ...o.S, odd: o.S.st.some(v => v !== DECK) };
   if (GOALS[o?.goal]) goal = o.goal;
 } catch {}
 
 const deckCards = () => S.st.flatMap((v, x) => v === DECK ? [x] : []);
 const need = () => Math.min(5 - S.hand.length, deckCards().length);
-const copy = s => ({ st: [...s.st], hand: [...s.hand], pts: s.pts });
+const copy = s => JSON.parse(JSON.stringify(s));
 
 function change(fn) { const old = copy(S); fn(S); past.push(old); future = []; update(); }
 function undo() { if (past.length) { future.push(copy(S)); S = past.pop(); update(); } }
@@ -33,15 +34,36 @@ function redo() { if (future.length) { past.push(copy(S)); S = future.pop(); upd
 function toggle(x) {
   if (S.st[x] === DECK && S.hand.length >= 5) return flash('Masz już pięć kart. Najpierw zagraj albo wyrzuć.');
   change(s => {
-    if (s.st[x] === DECK) { s.st[x] = HAND; s.hand.push(x); }
-    else { s.st[x] = DECK; s.hand = s.hand.filter(y => y !== x); }
+    if (s.st[x] === DECK) {
+      s.st[x] = HAND; s.hand.push(x);
+      const r = s.log.find(r => r.d.length < r.n); if (r) r.d.push(x); else s.odd = true;
+    } else {
+      s.st[x] = DECK; s.hand = s.hand.filter(y => y !== x);
+      for (const r of s.log) r.d = r.d.filter(y => y !== x);
+    }
   });
 }
 function toggleGone(x) {
-  change(s => { s.st[x] = s.st[x] === GONE ? DECK : GONE; s.hand = s.hand.filter(y => y !== x); });
+  // w grze prawy klik wyrzuca kartę, więc tu przy pełnej ręce też
+  if (S.st[x] === HAND && !need() && deckCards().length) return play({ cards: [x], gain: 0 });
+  change(s => { s.st[x] = s.st[x] === GONE ? DECK : GONE; s.hand = s.hand.filter(y => y !== x); s.odd = true; });
 }
 function play(m) {
-  change(s => { for (const x of m.cards) s.st[x] = GONE; s.hand = s.hand.filter(x => !m.cards.includes(x)); s.pts += m.gain; });
+  change(s => {
+    for (const x of m.cards) s.st[x] = GONE;
+    s.hand = s.hand.filter(x => !m.cards.includes(x)); s.pts += m.gain;
+    s.log.at(-1).m = m.cards; s.log.push({ d: [], m: null, n: Math.min(5 - s.hand.length, s.st.filter(v => v === DECK).length) });
+  });
+}
+const moved = () => S.log.length > 1;
+function record() {
+  if (S.odd || !moved()) return false;
+  let rounds = S.log; const l = rounds.at(-1);
+  if (l.d.length < l.n) rounds = rounds.slice(0, -1);      // niedokończone dobieranie pomijamy
+  rounds = rounds.map(({ d, m }) => ({ d, m }));
+  const key = JSON.stringify(rounds);                      // raz zapisanej partii nie dopisujemy ponownie, nawet po usunięciu
+  if (S.saved !== key) { S.saved = key; save(); Games.save({ id: S.id, pts: S.pts, rounds }); }
+  return true;
 }
 let flashT;
 function flash(t) { $('#prompt').textContent = t; clearTimeout(flashT); flashT = setTimeout(drawPrompt, 2500); }
@@ -141,8 +163,9 @@ function drawAdvice() {
   } else if (!res && S.hand.length) { put('h2', '', 'Liczę…'); }
   else if (!res?.moves.length) {
     put('h2', '', `Koniec partii: ${S.pts} pkt`);
-    put('p', 'why', S.pts >= 400 ? 'To złota skrzynia.' : S.pts >= 300 ? 'To srebrna skrzynia.' : 'To brązowa skrzynia.');
-    const b = put('button', 'do', 'Nowa partia'); b.style.marginTop = '1rem'; b.onclick = newGame;
+    const saved = record();
+    put('p', 'why', `${S.pts >= 400 ? 'To złota skrzynia.' : S.pts >= 300 ? 'To srebrna skrzynia.' : 'To brązowa skrzynia.'} ${saved ? (Games.share ? 'Partia jest w Twojej historii i we wspólnych statystykach.' : 'Partia jest w Twojej historii.') : 'Partia była wprowadzona od środka, więc nie trafia do historii.'}`);
+    const b = put('button', 'do', 'Nowa partia'); b.style.marginTop = '1rem'; b.onclick = reset;
   } else {
     const [b, ...rest] = res.moves, sure = res.exact;
     put('h2', '', name(b)); const y = why(b, res.moves); if (y) put('p', 'why', y);
@@ -174,7 +197,14 @@ function update() {
   $('#undo').disabled = !past.length; $('#redo').disabled = !future.length;
   compute(); drawPrompt(); drawAdvice();
 }
-function newGame() { change(s => Object.assign(s, fresh())); }
+const over = () => !deckCards().length && res && !res.moves?.length || !deckCards().length && !S.hand.length;
+function reset() { change(s => Object.assign(s, fresh())); }
+function newGame() {
+  if (!moved() || S.odd || over()) return reset();
+  $('#asktxt').textContent = `Partia nie jest skończona, masz ${S.pts} pkt. Jeśli odebrałeś już skrzynię w grze, zapisz wynik. Jeśli to była pomyłka lub próba, odrzuć.`;
+  $('#ask').returnValue = ''; $('#ask').showModal();
+}
+$('#ask').onclose = e => { const v = e.target.returnValue; if (v === 'save') { record(); reset(); } else if (v === 'drop') reset(); };
 
 /* ---------- start ---------- */
 for (let x = 0; x < 24; x++) {
@@ -184,12 +214,12 @@ for (let x = 0; x < 24; x++) {
   $('#board').append(b);
 }
 $('#undo').onclick = undo; $('#redo').onclick = redo; $('#new').onclick = newGame;
-$('#pts').onchange = e => { const v = Math.max(0, Math.round((+e.target.value || 0) / 10) * 10); change(s => { s.pts = v; }); };
+$('#pts').onchange = e => { const v = Math.max(0, Math.round((+e.target.value || 0) / 10) * 10); change(s => { s.pts = v; s.odd = true; }); };
 addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.target.id === 'pts') return;
   const k = e.key.toLowerCase();
   if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === 'y' || k === 'z') { e.preventDefault(); redo(); }
 });
 const goalText = () => { $('#goaltxt').textContent = GOALS[goal][1]; };
-document.querySelectorAll('[name=goal]').forEach(r => { r.checked = r.value === goal; r.onchange = () => { goal = r.value; goalText(); update(); }; });
-goalText(); update();
+document.querySelectorAll('[name=goal]').forEach(r => { r.checked = r.value === goal; r.onchange = () => { goal = r.value; goalText(); update(); Games.sync(); }; });
+goalText(); update(); Games.sync();
