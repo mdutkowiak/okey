@@ -23,6 +23,19 @@ with sync_playwright() as p:
         if out: pg.screenshot(path=f"{out}/{n}.png",full_page=True)
     if out:
         pg.set_viewport_size({"width":390,"height":800}); pg.screenshot(path=out+"/m.png",full_page=True)
+    # karty nie zmieniają miejsca: wyrzucenie środkowej, zagranie układu, odświeżenie, cofnięcie
+    pg.set_viewport_size({"width":1280,"height":900}); pg.click("#new"); cell=lambda c:pg.locator("#board button").nth(idx(c))
+    hand=lambda:pg.evaluate("[...document.querySelector('#hand').children].map(e=>e.className.includes('slot')?'-':'BRY'[+e.className.match(/c([0-2])/)[1]]+e.textContent).join(' ')")
+    for c in cards("B4Y1B2R8B5"): cell(c).click()
+    pg.locator("#hand .card").nth(1).click(button="right"); assert hand()=="B4 - B2 R8 B5",hand()
+    cell("Y7").click(); assert hand()=="B4 Y7 B2 R8 B5",hand()
+    pg.locator("#hand .card").nth(2).click(button="right"); cell("R6").click(); assert hand()=="B4 Y7 R6 R8 B5",hand()
+    pg.wait_for_selector(".do"); pg.evaluate("play({cards:[13,22,15],gain:60})"); assert hand()=="B4 - - - B5",hand()
+    if out: pg.screenshot(path=out+"/slots.png")
+    pg.reload(); assert hand()=="B4 - - - B5",hand()
+    for c in cards("B1R4Y3"): cell(c).click()
+    assert hand()=="B4 B1 R4 Y3 B5",hand(); pg.click("#undo"); assert hand()=="B4 B1 R4 - B5",hand()
+    print("miejsca kart ok"); pg.click("#new"); pg.click("#ask button[value=drop]"); pg.wait_for_function("S.log.length==1")
     # pełna partia: losowe karty, zawsze według podpowiedzi
     import random; random.seed(7); pg.click("#new"); deck=[c+str(i) for c in "BRY" for i in range(1,9)]; random.shuffle(deck)
     for _ in range(60):

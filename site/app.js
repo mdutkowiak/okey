@@ -27,7 +27,12 @@ const deckCards = () => S.st.flatMap((v, x) => v === DECK ? [x] : []);
 const need = () => Math.min(5 - S.hand.length, deckCards().length);
 const copy = s => JSON.parse(JSON.stringify(s));
 
-function change(fn) { const old = copy(S); fn(S); past.push(old); future = []; update(); }
+/* karta trzyma swoje miejsce na ręce, a dobrana wchodzi w pierwsze zwolnione – tak jak w grze */
+function seat(s) {
+  s.slots = (s.slots || Array(5).fill(null)).map(x => s.hand.includes(x) ? x : null);
+  for (const x of s.hand) if (!s.slots.includes(x)) s.slots[s.slots.indexOf(null)] = x;
+}
+function change(fn) { const old = copy(S); fn(S); seat(S); past.push(old); future = []; update(); }
 function undo() { if (past.length) { future.push(copy(S)); S = past.pop(); update(); } }
 function redo() { if (future.length) { past.push(copy(S)); S = future.pop(); update(); } }
 
@@ -133,7 +138,7 @@ function drawTable() {
   const h = $('#hand'); h.replaceChildren();
   const pick = res?.moves?.[0]?.cards || [];
   for (let i = 0; i < 5; i++) {
-    const x = S.hand[i];
+    const x = S.slots[i];
     if (x == null) { h.append(el('div', 'slot')); continue; }
     const b = el('button', `card c${col(x)}${pick.includes(x) ? ' pick' : ''}`, num(x));
     b.setAttribute('aria-label', `Na ręce: ${NOM[col(x)]} ${num(x)}. Kliknij, aby oddać do talii.`);
@@ -221,5 +226,5 @@ addEventListener('keydown', e => {
   if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === 'y' || k === 'z') { e.preventDefault(); redo(); }
 });
 const goalText = () => { $('#goaltxt').textContent = GOALS[goal][1]; };
-document.querySelectorAll('[name=goal]').forEach(r => { r.checked = r.value === goal; r.onchange = () => { goal = r.value; goalText(); update(); Games.sync(); }; });
-goalText(); update(); Games.sync();
+document.querySelectorAll('[name=goal]').forEach(r => { r.checked = r.value === goal; r.onchange = () => { goal = r.value; goalText(); update(); }; });
+goalText(); seat(S); update(); Games.sync();
