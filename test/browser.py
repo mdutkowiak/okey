@@ -18,9 +18,8 @@ with sync_playwright() as p:
         t=time.time()
         for c in cards(h): cell(c).click()
         pg.wait_for_selector(".odds",timeout=60000); t1=time.time()-t; first=pg.inner_text("#advice h2")
-        pg.wait_for_function("!busy.quick",timeout=90000); t2=time.time()-t; q=pg.inner_text("#advice h2")
-        pg.wait_for_function("!busy.quick&&!busy.deep",timeout=200000); t3=time.time()-t
-        print(f"{n}: {t1:.1f}s {first} | {t2:.1f}s {q} | {t3:.1f}s {pg.inner_text('#advice h2')} |",pg.inner_text(".odds").replace("\n"," "),"|",pg.inner_text(".status"),flush=True)
+        pg.wait_for_function("!busy",timeout=90000); t2=time.time()-t; last=pg.inner_text("#advice h2"); assert first==last,"podpowiedź się zmieniła"
+        print(f"{n}: podpowiedź {t1:.2f}s, komplet {t2:.1f}s | {last} |",pg.inner_text(".odds").replace("\n"," "),"|",pg.inner_text(".status"),flush=True)
         if out: pg.screenshot(path=f"{out}/{n}.png",full_page=True)
     if out:
         pg.set_viewport_size({"width":390,"height":800}); pg.screenshot(path=out+"/m.png",full_page=True)

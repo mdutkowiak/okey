@@ -2,9 +2,9 @@
 const $ = s => document.querySelector(s);
 const ACC = ['niebieską', 'czerwoną', 'żółtą'], PL = ['niebieskie', 'czerwone', 'żółte'], NOM = ['niebieska', 'czerwona', 'żółta'];
 const GOALS = {
-  silver: [[100, 1, 1e-4], 'Największa szansa na srebrną skrzynię (300), a przy równych szansach na złotą (400).'],
+  silver: [[10, 1, 1e-4], 'Pilnuje srebrnej skrzyni (300). Ryzykuje ją tylko wtedy, gdy za 1 punkt procentowy zyska co najmniej 10 na złotą (400).'],
   even: [[1, 1, 1e-4], 'Szansa na złotą skrzynię liczy się tak samo jak szansa na srebrną.'],
-  gold: [[1, 100, 1e-4], 'Największa szansa na złotą skrzynię (400), nawet kosztem pewnych 300.'],
+  gold: [[1, 10, 1e-4], 'Gra na złotą skrzynię (400), nawet kosztem srebrnej.'],
   avg: [[0, 0, 1], 'Najwyższy średni wynik, bez patrzenia na progi skrzyń.']
 };
 const col = x => x >> 3, num = x => (x & 7) + 1, mask = a => a.reduce((m, x) => m | 1 << x, 0);
@@ -12,7 +12,7 @@ const DECK = 0, HAND = 1, GONE = 2;
 
 const fresh = () => ({ st: Array(24).fill(DECK), hand: [], pts: 0 });
 let S = fresh(), past = [], future = [], goal = 'silver';
-let res = null, id = 0, quick = null, deep = null, busy = { quick: false, deep: false };
+let res = null, id = 0, worker = null, busy = false;
 
 /* zapis – gdy przeglądarka go blokuje, strona po prostu działa bez niego */
 const save = () => { try { localStorage.okey = JSON.stringify({ S, goal }); } catch {} };
@@ -47,38 +47,24 @@ let flashT;
 function flash(t) { $('#prompt').textContent = t; clearTimeout(flashT); flashT = setTimeout(drawPrompt, 2500); }
 
 /* ---------- obliczenia ---------- */
-function stop(w) { if (w === 'quick') { quick?.terminate(); quick = null; } else { deep?.terminate(); deep = null; } busy[w] = false; }
-function ask(which) {
-  const w = new Worker('worker.js');
-  w.onmessage = e => receive(which, e.data);
-  w.onerror = () => receive(which, { id, error: 'Nie udało się uruchomić obliczeń.' });
-  return w;
-}
 function compute() {
   id++; res = null;
-  if (busy.quick) stop('quick');
-  if (busy.deep) stop('deep');
+  busy = false;
   if (need() > 0 || !S.hand.length) return;
-  // do 15 kart liczymy dokładnie; przy 15 z większej liczby wynik bywa mylący, więc wtedy od razu 16
-  send('quick', [16], 23);
-}
-function send(which, totals, log2) {
-  if (which === 'quick') quick ||= ask(which); else deep ||= ask(which);
-  busy[which] = true;
-  (which === 'quick' ? quick : deep).postMessage({ id, totals, log2, deck: mask(deckCards()), hand: mask(S.hand), pts: S.pts, weights: GOALS[goal][0] });
-}
-function receive(which, m) {
-  if (m.id !== id) return;
-  if (m.error) { busy[which] = false; if (which === 'quick') res = { error: m.error }; return drawAdvice(); }
-  if (m.done) {
-    busy[which] = false;
-    // dokładniejsze liczenie potrzebuje ok. 340 MB pamięci – pomijamy je na telefonach
-    if (which === 'quick' && !res.exact && matchMedia('(pointer:fine)').matches && (navigator.deviceMemory || 8) >= 4) send('deep', [17], 24);
-    else if (which === 'deep') stop('deep');
-    return drawAdvice();
+  if (!worker) {
+    worker = new Worker('worker.js');
+    worker.onmessage = e => receive(e.data);
+    worker.onerror = () => receive({ id, error: 'Nie udało się uruchomić obliczeń.' });
   }
-  if (!m.next && res?.next && res.moves[0]?.cards + '' === m.moves[0]?.cards + '') m.next = res.next;
-  res = m; drawAdvice();
+  busy = true;
+  worker.postMessage({ id, goal, deck: mask(deckCards()), hand: mask(S.hand), pts: S.pts, weights: GOALS[goal][0] });
+}
+function receive(m) {
+  if (m.id !== id) return;
+  if (m.error) { busy = false; res = { error: m.error }; }
+  else if (m.next) { busy = false; res.next = m.next; }
+  else res = m;
+  drawAdvice();
 }
 
 /* ---------- opisy ---------- */
@@ -90,7 +76,7 @@ function name(m) {
   if (num(c[0]) === num(c[1])) return `Zagraj ${c.map(num).join('-\u2060')}`;
   return `Zagraj ${ACC[col(c[0])]} ${num(c[0])}, ${ACC[col(c[1])]} ${num(c[1])} i ${ACC[col(c[2])]} ${num(c[2])}`;
 }
-const pct = p => p > .9995 ? '100%' : p < 1e-5 ? '0%' : p < .01 ? '<1%' : p > .99 ? '>99%' : Math.round(p * 100) + '%';
+const pct = (p, sure = true) => p > .9995 ? (sure ? '100%' : '>99%') : p < (sure ? 1e-5 : .001) ? '0%' : p < .01 ? '<1%' : p > .99 ? '>99%' : Math.round(p * 100) + '%';
 const cardsPl = n => n === 1 ? 'kartę' : n < 5 ? 'karty' : 'kart';
 const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const chip = (x, miss) => { const e = el('span', `chip c${col(x)}${miss ? ' miss' : ''}`, num(x)); e.title = `${NOM[col(x)]} ${num(x)}`; e.setAttribute('role', 'img'); e.setAttribute('aria-label', e.title + (miss ? ' (brakuje)' : '')); return e; };
@@ -99,8 +85,9 @@ const chips = (a, miss = () => false) => { const s = el('span', 'chips'); a.forE
 function why(b, moves) {
   const w = [];
   if (b.play) w.push(`Dostajesz ${b.gain} pkt i dobierasz nowe karty.`);
-  if (S.pts < 400 && b.p4 > .9995) w.push('Złotą skrzynię masz pewną, jeśli dalej trzymasz się podpowiedzi.');
-  else if (S.pts < 300 && b.p3 > .9995) w.push('300 punktów masz pewne, jeśli dalej trzymasz się podpowiedzi.');
+  const sure = res.exact;
+  if (sure && S.pts < 400 && b.p4 > .9995) w.push('Złotą skrzynię masz pewną, jeśli dalej trzymasz się podpowiedzi.');
+  else if (sure && S.pts < 300 && b.p3 > .9995) w.push('300 punktów masz pewne, jeśli dalej trzymasz się podpowiedzi.');
   const big = moves.filter(m => m.play && m.gain > (b.gain || 0)).sort((x, y) => y.gain - x.gain)[0];
   if (big) w.push(`Możesz też ${name(big).replace('Zagraj', 'zagrać')} za ${big.gain} pkt, ale szanse są wtedy mniejsze.`);
   return w.join(' ');
@@ -157,27 +144,27 @@ function drawAdvice() {
     put('p', 'why', S.pts >= 400 ? 'To złota skrzynia.' : S.pts >= 300 ? 'To srebrna skrzynia.' : 'To brązowa skrzynia.');
     const b = put('button', 'do', 'Nowa partia'); b.style.marginTop = '1rem'; b.onclick = newGame;
   } else {
-    const [b, ...rest] = res.moves;
+    const [b, ...rest] = res.moves, sure = res.exact;
     put('h2', '', name(b)); const y = why(b, res.moves); if (y) put('p', 'why', y);
     const o = put('div', 'odds');
-    for (const [v, t] of [[pct(b.p3), 'szansa na 300'], [pct(b.p4), 'szansa na 400'], [Math.round(b.avg), 'średni wynik']]) { const d = el('div'); d.append(el('b', '', v), el('span', '', t)); o.append(d); }
+    for (const [v, t] of [[pct(b.p3, sure || S.pts >= 300), 'szansa na 300'], [pct(b.p4, sure || S.pts >= 400), 'szansa na 400'], [Math.round(b.avg), 'średni wynik']]) { const d = el('div'); d.append(el('b', '', v), el('span', '', t)); o.append(d); }
     const go = put('button', 'do', b.play ? `Zagrane, +${b.gain} pkt` : 'Wyrzucone, dobieram kartę'); go.onclick = () => play(b);
+    if (!b.play && !res.next) { put('h3', '', 'Co zrobisz po dobraniu'); put('p', 'why', 'Liczę…'); }
     if (res.next?.length) {
       put('h3', '', 'Co zrobisz po dobraniu');
       const g = new Map();
       for (const n of res.next) { const same = !n.move.play && n.move.cards[0] === n.card, k = same ? 'Wyrzuć ją' : name(n.move); (g.get(k) || g.set(k, []).get(k)).push(n); }
       const rows = [...g].map(([k, a]) => ({ k, a, p3: a.map(n => n.move.p3), p4: a.map(n => n.move.p4) })).sort((x, y) => Math.max(...y.a.map(n => n.move.u)) - Math.max(...x.a.map(n => n.move.u)));
-      const span = a => { const lo = pct(Math.min(...a)), hi = pct(Math.max(...a)); return lo === hi ? lo : `${lo.replace('%', '')}–${hi}`; };
+      const all = res.next.every(n => n.exact), span = a => { const lo = pct(Math.min(...a), all), hi = pct(Math.max(...a), all); return lo === hi ? lo : `${lo.replace('%', '')}–${hi}`; };
       f.append(table(['Karta', 'Ruch', '300', '400'], rows.map(r => [chips(r.a.map(n => n.card)), r.k, span(r.p3), span(r.p4)]))); f.lastChild.className = 'next';
     }
     const t = targets(b);
     if (t.length) { put('h3', '', 'Na co czekasz'); f.append(table(['Układ (blade karty są w talii)', 'Punkty'], t.map(z => [chips(z.t, x => !z.hand.includes(x)), String(z.v)]))); }
     if (rest.length) {
       put('h3', '', 'Inne ruchy');
-      f.append(table(['Jeśli wolisz inaczej, kliknij', '300', '400', 'Średnia'], rest.slice(0, 5).map(m => { const k = el('button', '', name(m)); k.onclick = () => play(m); return [k, pct(m.p3), pct(m.p4), String(Math.round(m.avg))]; })));
+      f.append(table(['Jeśli wolisz inaczej, kliknij', '300', '400', 'Średnia'], rest.slice(0, 5).map(m => { const k = el('button', '', name(m)); k.onclick = () => play(m); return [k, pct(m.p3, sure), pct(m.p4, sure), String(Math.round(m.avg))]; })));
     }
-    const calc = busy.quick || busy.deep;
-    put('p', 'status', res.exact ? (calc ? 'Wynik dokładny, uzupełniam szczegóły…' : 'Wynik dokładny.') : `Wynik ostrożny: prawdziwe szanse są co najmniej takie.${calc ? ' Doprecyzowuję, możesz już grać…' : ''}`);
+put('p', 'status', sure ? 'Wynik dokładny.' : 'Szanse z modelu, mogą się różnić o kilka punktów procentowych. Ta podpowiedź już się nie zmieni.');
   }
   A.replaceChildren(f);
 }

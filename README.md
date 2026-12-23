@@ -50,16 +50,17 @@ Pomyłkę cofniesz przyciskiem „Cofnij” albo Ctrl+Z. Partię zaczętą wcze�
 
 ## Jak to liczy
 
-Silnik (`engine/okey.c`, skompilowany do WebAssembly) sprawdza wszystkie możliwe dalsze dobrania i ruchy.
+- **Końcówka** (do 15 kart na ręce i w talii, z których można jeszcze coś ułożyć): silnik `engine/okey.c`, skompilowany do WebAssembly, sprawdza wszystkie możliwe dobrania i ruchy. Wynik jest dokładny.
+- **Początek partii**: możliwości jest za dużo, więc układy ocenia mała sieć neuronowa (`site/model/`). Nauczyła się tego z góry na milionach symulowanych układów, a wzorcem były dokładne wyniki silnika. Strona sprawdza nią wszystkie ruchy i dobrania po nich. Szanse mogą się różnić od prawdziwych o kilka punktów procentowych.
 
-- Gdy na ręce i w talii jest razem do 16 kart, wynik jest dokładny.
-- Wcześniej pomija najmniej przydatne karty z talii. Szanse są wtedy trochę zaniżone, a sam ruch może czasem nie być idealny. Na komputerze strona po pierwszym wyniku dolicza w tle wariant z 17 kartami.
+Podpowiedź pojawia się od razu i nie zmienia się w trakcie ruchu.
 
 Progi: 300 pkt to srebrna skrzynia, 400 pkt złota.
 
 ## Dla ciekawych
 
 - `engine/build.sh` – przebudowa `site/okey.wasm` po zmianie silnika
-- `test/native.c` – `gcc -O3 -o /tmp/okey test/native.c && /tmp/okey 0 16`
+- `engine/train.c` – trening sieci od zera (ok. 45 minut na tryb gry; polecenie jest na początku pliku)
+- `test/compare.c` – symulowane partie: obecna wersja kontra poprzednia
 - `test/browser.py URL` – test w przeglądarce (Playwright)
 - Fonty Grenze i Asap są na licencji OFL (`site/fonts/`)

@@ -95,28 +95,23 @@ static Val solve(St s,int pts){
   return r;
 }
 
-/* Przy pełnej talii stanów jest zbyt wiele, więc z planowania wypadają karty talii o najmniejszym
- * znaczeniu (traktowane jak puste losy), aż zostanie co najwyżej `total` kart na ręce i w talii. */
-u32 EXPORT(trim)(u32 deck,u32 hand,int total){
-  while(POP(deck)+POP(hand)>total&&deck){
-    float lo=1e9f; int lx=-1; float w[24]; for(int x=0;x<24;x++) w[x]=(hand>>x&1)?1.f:(deck>>x&1)?0.6f:0.f;
-    for(int x=0;x<24;x++) if(deck>>x&1){
-      int c=x>>3,n=x&7; float best=0,sum=0;
-      for(int st=n-2;st<=n;st++) if(st>=0&&st<6){ float p=st+5,q=st+1; for(int j=st;j<st+3;j++) if(j!=n){ p*=w[c*8+j]; float b=0; for(int a=0;a<3;a++) if(w[a*8+j]>b) b=w[a*8+j]; q*=b; } if(q>p)p=q; sum+=p; if(p>best)best=p; }
-      float t=n+2; for(int a=0;a<3;a++) if(a!=c) t*=w[a*8+n]; if(t>best)best=t; sum+=t;
-      best+=0.25f*sum; if(best<lo-1e-6f){lo=best;lx=x;} }
-    deck&=~(1u<<lx);
-  }
-  return deck;
-}
-/* deck = karty talii brane pod uwagę, drawable = czy w prawdziwej talii coś zostało.
- * Zwraca liczbę ruchów w results(), nieposortowanych. */
-int EXPORT(analyze)(u32 deck,u32 hand,int pts,int drawable){
+#include "net.h"
+static Net netMem;
+/* pod ten adres strona wczytuje plik sieci */
+Net* EXPORT(netBuffer)(void){ net=&netMem; return &netMem; }
+u32 EXPORT(netSize)(void){ return sizeof(Net); }
+
+/* ile kart na ręce i w talii może jeszcze do czegoś posłużyć */
+int EXPORT(live)(u32 deck,u32 hand){ St s; for(int c=0;c<3;c++){ s.d[c]=deck>>(8*c); s.h[c]=hand>>(8*c); } dropDead(&s); return count(&s); }
+
+/* Ocenia wszystkie ruchy; exact=1: dokładnie, 0: siecią. Zwraca liczbę ruchów w results(), nieposortowanych. */
+int EXPORT(analyze)(u32 deck,u32 hand,int pts,int exact){
   if(cnt>capMax/10*4) clearTab();
   St s; int n=0;
   for(int c=0;c<3;c++){ s.d[c]=deck>>(8*c); s.h[c]=hand>>(8*c); }
-  #define PUT(K,A,B,C,G,V) do{ Act*o=&out[n++]; Val v_=V; o->kind=K;o->c0=A;o->c1=B;o->c2=C;o->pts=G;o->u=v_.u;o->p3=v_.p3;o->p4=v_.p4;o->ev=v_.ev; }while(0)
-  EACH_SET(s.h,{ St q=s; RM(q,x0);RM(q,x1);RM(q,x2); PUT(1,x0,x1,x2,g,after(q,pts,g)); });
-  if(drawable) for(int c=0;c<3;c++) for(u32 m=s.h[c];m;m&=m-1){ int x=c*8+CTZ(m); St q=s; RM(q,x); PUT(0,x,255,255,0,solve(q,pts)); }
+  #define EVAL(q,p) (exact?solve(q,p):look(q,p))
+  #define PUT(K,A,B,C,G,V) do{ Act*o=&out[n++]; Val v_=V; v_.ev+=(G)*10; o->kind=K;o->c0=A;o->c1=B;o->c2=C;o->pts=G;o->u=util(v_.p3,v_.p4,v_.ev);o->p3=v_.p3;o->p4=v_.p4;o->ev=v_.ev; }while(0)
+  EACH_SET(s.h,{ St q=s; RM(q,x0);RM(q,x1);RM(q,x2); PUT(1,x0,x1,x2,g,EVAL(q,pts+g)); });
+  if(deck) for(int c=0;c<3;c++) for(u32 m=s.h[c];m;m&=m-1){ int x=c*8+CTZ(m); St q=s; RM(q,x); PUT(0,x,255,255,0,EVAL(q,pts)); }
   return n;
 }
