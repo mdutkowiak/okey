@@ -64,6 +64,10 @@ Lista ostatnich partii pokazuje też partie innych graczy: czas i wynik, bez mo�
 
 Pomyłkę cofniesz przyciskiem „Cofnij” albo Ctrl+Z. Partię zaczętą wcześniej wprowadzisz, klikając zużyte karty prawym przyciskiem i wpisując punkty.
 
+## Zegar eventu
+
+Daty końca eventu i dropu kart są na początku pliku `site/event.js`. Przy następnym evencie zmień je i przebuduj kontener.
+
 ## Jak to liczy
 
 - **Końcówka** (do 15 kart na ręce i w talii, z których można jeszcze coś ułożyć): silnik `engine/okey.c`, skompilowany do WebAssembly, sprawdza wszystkie możliwe dobrania i ruchy. Wynik jest dokładny.

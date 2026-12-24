@@ -14,6 +14,7 @@
   <h1>Okey</h1>
   <label class="pts">Punkty <input id="pts" type="number" min="0" max="990" step="10" value="0" inputmode="numeric"></label>
   <p class="left"><b id="deckn">24</b> w talii</p>
+  <div id="event" class="event" role="timer"></div>
   <div class="tools">
     <a href="historia">Historia</a>
     <button id="undo" title="Ctrl+Z">Cofnij</button>
@@ -50,6 +51,7 @@
   </form>
 </dialog>
 <noscript>Ta strona wymaga włączonego JavaScriptu.</noscript>
+<script src="event.js"></script>
 <script src="history.js"></script>
 <script src="app.js"></script>
 </body>
