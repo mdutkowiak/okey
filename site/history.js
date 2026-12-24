@@ -13,7 +13,7 @@ const Games = {
   /* wysyła to, co czeka (np. po braku internetu) */
   async sync() {
     for (const g of this.all().filter(x => x.wait).slice(-100)) {
-      let r; try { r = await fetch('api/games', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: g.id, pts: g.pts, rounds: g.rounds }) }); } catch { return; }
+      let r; try { r = await fetch('api/games', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: g.id, pts: g.pts, est: g.est, rounds: g.rounds }) }); } catch { return; }
       if (r.status === 429 || r.status >= 500 || r.status === 404) return;
       this.put(this.all().map(x => x.id === g.id && x.at === g.at ? { ...x, wait: false, sent: r.ok } : x));
     }

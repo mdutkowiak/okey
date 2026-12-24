@@ -44,6 +44,8 @@ W wariancie z Caddy dodaj do drugiego polecenia te same dwa parametry `-f`.
 
 Zakończona partia trafia do historii w przeglądarce gracza oraz, jeśli tego nie wyłączył, do wspólnych statystyk (karty, ruchy, wynik i data; bez adresu IP). Serwer odtwarza każdą partię i odrzuca te, które łamią zasady gry. Nie odróżni jednak prawdziwej partii od zmyślonej, ale poprawnej.
 
+Gdy 300 pkt jest już nieosiągalne, strona proponuje „Zakończ i zapisz”. Przerwane partie liczą się do skrzyń z faktycznym wynikiem, a do średniej z przewidywanym wynikiem końcowym: same zebrane punkty zaniżałyby średnią, a pomijanie słabych partii by ją zawyżało.
+
 Dane leżą w wolumenie Dockera `okey_data` i przetrwają aktualizacje. **Nie usuwaj go** (`docker compose down -v` kasuje historię). Kopia zapasowa:
 
 ```sh

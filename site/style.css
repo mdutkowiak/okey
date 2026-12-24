@@ -109,3 +109,6 @@ dialog button:not(.do){width:100%;background:none;border:1px solid #9aa79b;borde
 [hidden]{display:none!important}
 @media(max-width:52rem){.hist{grid-template-columns:minmax(0,1fr)}.slip{padding:1.1rem 1rem}.chests{gap:.8rem}}
 #list h2{margin-bottom:.5rem}
+.giveup{margin-top:.9rem;padding:.85rem 1rem;background:#dfe4d6;border-radius:4px}
+.giveup button{margin-top:.6rem;width:100%;background:none;border:1px solid var(--ink);border-radius:4px;padding:.5rem 1rem;font-weight:700}
+.giveup button:hover{background:#d0d7c5}

@@ -54,7 +54,7 @@ async function api(q, s, url) {
     let g; try { g = JSON.parse(await body(q)); } catch { return json(s, 400, { error: 'Nieczytelny zapis partii.' }); }
     const r = g && ID.test(g.id) ? replay(g) : null;
     if (!r) return json(s, 422, { error: 'Zapis partii nie zgadza się z zasadami.' });
-    store({ id: g.id, at: new Date().toISOString(), pts: g.pts, rounds: g.rounds.map(({ d, m }) => ({ d, m })) });
+    store({ id: g.id, at: new Date().toISOString(), pts: g.pts, ...(r.early && g.est !== undefined && { est: g.est }), rounds: g.rounds.map(({ d, m }) => ({ d, m })) });
     games.set(g.id, r); total = null;
     return json(s, 201, { ok: true });
   }

@@ -5,7 +5,10 @@ const post = (b, h = {}) => fetch(U + '/api/games', { method: 'POST', headers: {
 const g = { id: randomUUID(), ...play() }, get = () => fetch(U + '/api/stats').then(r => r.json());
 const s0 = (await get()).games;
 assert.equal(await post(g), 201); assert.equal(await post(g), 201); assert.equal((await get()).games, s0 + 1);
-assert.equal(await post({ ...g, pts: g.pts + 10 }), 422); assert.equal(await post({ ...g, id: 'x' }), 422); assert.equal(await post('{'), 400); assert.equal(await post('null'), 422);
+assert.equal(await post({ ...g, pts: g.pts + 10 }), 422); assert.equal(await post({ ...g, id: 'x' }), 422); assert.equal(await post('{'), 400);
+const cut = { id: randomUUID(), pts: 0, rounds: [{ d: [0, 9, 18, 3, 12], m: [0] }] };
+for (const [e, c] of [[-5, 422], [9999, 422], ['x', 422], [null, 422], [200, 201]]) assert.equal(await post({ ...cut, est: e }), c);
+assert.equal((await fetch(U + '/api/games/' + cut.id, { method: 'DELETE' })).status, 200); assert.equal(await post('null'), 422);
 assert.equal(await post({ ...g, rounds: [{ d: [0, 0, 1, 2, 3], m: null }] }), 422); assert.equal(await post(g, { 'Sec-Fetch-Site': 'cross-site' }), 403);
 assert.equal(await post('x'.repeat(9999)).catch(() => 400), 400);
 assert.equal((await fetch(U + '/../server.mjs')).status, 404); assert.equal((await fetch(U + '/%2e%2e/server.mjs')).status, 404);

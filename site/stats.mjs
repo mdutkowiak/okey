@@ -18,6 +18,28 @@ function wanted(hand, deck) {
     num(x) + a >= 0 && num(x) + b <= 7 && h.has(x + a) && h.has(x + b)));
 }
 
+/* wszystkie układy zawarte w kartach */
+const SETS = [];
+for (let n = 0; n < 8; n++) {
+  if (n < 6) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) for (let c = 0; c < 3; c++) SETS.push([a * 8 + n, b * 8 + n + 1, c * 8 + n + 2]);
+  SETS.push([n, n + 8, n + 16]);
+}
+const TRIPLES = SETS.map(c => ({ m: c.reduce((m, x) => m | 1 << x, 0), v: gain(c) }));
+
+/* Najwięcej punktów, jakie da się jeszcze ułożyć z tych kart (przy ponad 16 kartach: szybkie górne ograniczenie). */
+export function maxPoints(cards) {
+  if (cards.length > 16) return Math.floor(cards.length / 3) * 100;
+  const memo = new Map();
+  const go = m => {
+    if (!m) return 0;
+    if (memo.has(m)) return memo.get(m);
+    const low = m & -m; let b = go(m ^ low);
+    for (const t of TRIPLES) if (t.m & low && (t.m & m) === t.m) b = Math.max(b, t.v + go(m ^ t.m));
+    memo.set(m, b); return b;
+  };
+  return go(cards.reduce((m, x) => m | 1 << x, 0));
+}
+
 /* Odtwarza partię. Zwraca null, gdy zapis łamie zasady gry. */
 export function replay(g) {
   if (!g || !Array.isArray(g.rounds) || !g.rounds.length || g.rounds.length > 24) return null;
@@ -43,16 +65,24 @@ export function replay(g) {
   if (!moves || pts !== g.pts) return null;
   // nieodkryte karty dostają średnią pozycję reszty talii, więc przerwane partie nie zafałszowują wyniku
   for (const x of deck) rank[x] = seen + (deck.size + 1) / 2;
-  return { pts, first: g.rounds[0].d, rank, hits, exp, vari };
+  // Partia przerwana: do średniej liczy się przewidywany wynik końcowy (est), bo same 90 pkt by ją zaniżyło,
+  // a pominięcie słabych partii by ją zawyżyło.
+  const left = [...hand, ...deck], early = deck.size > 0 || TRIPLES.some(t => hand.filter(x => t.m >> x & 1).length === 3);
+  let score = pts;
+  if (early && g.est !== undefined) {
+    if (typeof g.est !== 'number' || !(g.est >= pts && g.est <= pts + maxPoints(left) + .5)) return null;
+    score = g.est;
+  }
+  return { pts, early, score, first: g.rounds[0].d, rank, hits, exp, vari };
 }
 
 export const chest = p => p >= 400 ? 'gold' : p >= 300 ? 'silver' : 'bronze';
 
 export function empty() {
-  return { games: 0, gold: 0, silver: 0, bronze: 0, sum: 0, best: 0, first: Array(24).fill(0), dev: Array(24).fill(0), spread: 0, hits: 0, exp: 0, vari: 0 };
+  return { games: 0, gold: 0, silver: 0, bronze: 0, sum: 0, early: 0, best: 0, first: Array(24).fill(0), dev: Array(24).fill(0), spread: 0, hits: 0, exp: 0, vari: 0 };
 }
 export function add(a, r) {
-  a.games++; a[chest(r.pts)]++; a.sum += r.pts; a.best = Math.max(a.best, r.pts);
+  a.games++; a[chest(r.pts)]++; a.sum += r.score; a.early += r.early ? 1 : 0; a.best = Math.max(a.best, r.pts);
   for (const x of r.first) a.first[x]++;
   let v = 0;
   r.rank.forEach((k, x) => { a.dev[x] += k - 12.5; v += (k - 12.5) ** 2; });

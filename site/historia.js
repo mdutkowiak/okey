@@ -17,6 +17,7 @@ function show(out, a) {
   out.replaceChildren();
   if (!a.games) { out.append(el('p', 'why', 'Nie ma jeszcze żadnej skończonej partii. Rozegraj ją do końca z podpowiedziami, a pojawi się tutaj.')); return; }
   out.append(el('p', 'why', `${games(a.games)}, średnio ${nf(a.sum / a.games)} pkt, najlepszy wynik ${a.best} pkt.`));
+  if (a.early) out.append(el('p', 'status', `${games(a.early)} ${form(a.early, 'zakończona', 'zakończone', 'zakończonych')} wcześniej. Do średniej liczy się ich przewidywany wynik końcowy.`));
   const bar = el('div', 'bar'), leg = el('dl', 'chests');
   for (const k of ['gold', 'silver', 'bronze']) {
     if (a[k]) { const s = el('span', k); s.style.flexGrow = a[k]; bar.append(s); }

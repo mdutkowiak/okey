@@ -67,7 +67,7 @@ function record() {
   if (l.d.length < l.n) rounds = rounds.slice(0, -1);      // niedokończone dobieranie pomijamy
   rounds = rounds.map(({ d, m }) => ({ d, m }));
   const key = JSON.stringify(rounds);                      // raz zapisanej partii nie dopisujemy ponownie, nawet po usunięciu
-  if (S.saved !== key) { S.saved = key; save(); Games.save({ id: S.id, pts: S.pts, rounds }); }
+  if (S.saved !== key) { S.saved = key; save(); Games.save({ id: S.id, pts: S.pts, est: res?.moves?.length ? Math.round(res.moves[0].avg * 10) / 10 : undefined, rounds }); }
   return true;
 }
 let flashT;
@@ -93,6 +93,11 @@ function receive(m) {
   else res = m;
   drawAdvice();
 }
+
+/* ile najwyżej da się jeszcze mieć na koniec partii */
+let maxPoints = null;
+import('./stats.mjs').then(m => { maxPoints = m.maxPoints; drawAdvice(); });
+const ceiling = () => maxPoints ? S.pts + maxPoints([...S.hand, ...deckCards()]) : Infinity;
 
 /* ---------- opisy ---------- */
 const pure = c => c.every(x => col(x) === col(c[0]));
@@ -177,6 +182,12 @@ function drawAdvice() {
     const o = put('div', 'odds');
     for (const [v, t] of [[pct(b.p3, sure || S.pts >= 300), 'szansa na 300'], [pct(b.p4, sure || S.pts >= 400), 'szansa na 400'], [Math.round(b.avg), 'średni wynik']]) { const d = el('div'); d.append(el('b', '', v), el('span', '', t)); o.append(d); }
     const go = put('button', 'do', b.play ? `Zagrane, +${b.gain} pkt` : 'Wyrzucone, dobieram kartę'); go.onclick = () => play(b);
+    const top = ceiling();
+    if (top < 300 && moved()) {
+      const q = put('div', 'giveup'), end = el('button', '', S.odd ? 'Zacznij nową partię' : `Zakończ i zapisz ${S.pts} pkt`);
+      q.append(el('p', '', `300 pkt jest już nieosiągalne: na koniec będzie najwyżej ${top}. Możesz zakończyć partię w grze i zacząć następną.`), end);
+      end.onclick = () => { record(); reset(); };
+    }
     if (!b.play && !res.next) { put('h3', '', 'Co zrobisz po dobraniu'); put('p', 'why', 'Liczę…'); }
     if (res.next?.length) {
       put('h3', '', 'Co zrobisz po dobraniu');

@@ -1,8 +1,11 @@
 // node test/stats.mjs – czy test uczciwości nie oskarża uczciwej talii i czy wykrywa oszukaną
-import { replay, add, empty, fairness, gain, chi2 } from '../site/stats.mjs';
+import { replay, add, empty, fairness, gain, chi2, maxPoints } from '../site/stats.mjs';
 import assert from 'node:assert';
 assert(Math.abs(chi2(35.172, 23) - .05) < 1e-4 && Math.abs(chi2(3.8415, 1) - .05) < 1e-4);
 assert.deepEqual([[0, 1, 2], [5, 6, 7], [5, 14, 23], [7, 15, 23], [0, 8, 16], [0, 1, 3], [0, 8, 1], [4]].map(gain), [50, 100, 60, 90, 20, -1, -1, 0]);
+// układ z prawdziwej partii: z czerwoną 3 da się dołożyć jeszcze 2-3-4 za 20
+assert.equal(maxPoints([15, 10, 22, 5, 21, 1, 3, 8, 14, 17, 20]), 170);
+assert.equal(maxPoints([15, 22, 5, 21, 1, 3, 8, 14, 17, 20]), 150);
 const triples = []; for (let a = 0; a < 24; a++) for (let b = 0; b < 24; b++) for (let c = 0; c < 24; c++) if (a !== b && b !== c && a !== c && (a & 7) <= (b & 7) && (b & 7) <= (c & 7) && gain([a, b, c]) > 0) triples.push([a, b, c]);
 export function play(rig, stopEarly) {
   let deck = [...Array(24).keys()], hand = [], pts = 0; const rounds = [];

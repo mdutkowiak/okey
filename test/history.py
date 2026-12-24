@@ -33,6 +33,19 @@ with sync_playwright() as p:
     cell("B1").click(button="right"); pg.click("#new"); assert not pg.locator("#ask").is_visible() and mine()==2
     # wyrzucenie prawym klikiem
     d=deck(); [cell(c).click() for c in d[:5]]; pg.wait_for_selector(".odds"); pg.locator("#hand .card").first.click(button="right"); assert pg.evaluate("S.log.length")==2 and not pg.evaluate("S.odd"); pg.click("#new"); pg.click("#ask button[value=drop]"); pg.wait_for_function("S.log.length==1")
+    # sytuacja z rozmowy: 300 nieosiągalne -> „Zakończ i zapisz” i przewidywany wynik w średniej
+    pg.wait_for_function("S.log.length==1"); n0=mine(); g0=total()
+    for c in ["R8","R3","Y7","B6","Y6"]: cell(c).click()
+    pg.wait_for_selector(".odds"); assert pg.locator(".giveup").count()==0
+    pg.evaluate('''()=>{const X=s=>"BRY".indexOf(s[0])*8+ +s[1]-1,r=(d,m,n)=>({d:d.map(X),m:m&&m.map(X),n});
+      const L=[r(["B1","B3","Y1","Y3","Y4"],["B1"],5),r(["B5"],["Y1"],1),r(["B7"],["B7"],1),r(["B8"],["B8"],1),r(["R2"],["R2"],1),r(["R4"],["B3","Y4","B5"],1),r(["R5","R6","Y8"],["R4","R5","R6"],3),r(["R8","R3","Y7"],["Y3"],3),r(["B6"],["Y8"],1),r(["Y6"],null,1)];
+      const h=["R8","R3","Y7","B6","Y6"].map(X);const st=Array(24).fill(0);L.forEach(q=>q.d.forEach(x=>st[x]=2));h.forEach(x=>st[x]=1);
+      S={...fresh(),st,hand:h,pts:110,log:L,slots:null};seat(S);update();}''')
+    pg.wait_for_selector(".giveup"); print(pg.inner_text(".giveup").replace("\n"," "))
+    if out: pg.wait_for_function("!busy"); pg.screenshot(path=out+"/giveup.png",full_page=True)
+    pg.click(".giveup button"); pg.wait_for_function(f"Games.all().length=={n0+1}&&Games.all().every(g=>g.sent)"); assert total()==g0+1
+    g=pg.evaluate("Games.all().at(-1)"); print("zapisane:",g["pts"],"przewidywane:",g["est"]); assert g["pts"]==110 and 110<g["est"]<=260
+    pg.evaluate("Games.remove(Games.all().at(-1))"); pg.wait_for_function(f"Games.all().length=={n0}"); assert total()==g0
     # bez udostępniania
     pg.click("text=Historia"); pg.wait_for_selector("#every dl"); pg.uncheck("#share"); pg.click("text=Wróć do gry"); game(); assert mine()==3 and total()==t0+2; print("bez udostępniania:",pg.inner_text("#advice .why"))
     pg.click("text=Historia"); pg.wait_for_selector("#every dl"); pg.check("#share"); pg.reload(); pg.wait_for_selector("#every dl"); assert total()==t0+2
