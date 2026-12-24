@@ -1,4 +1,4 @@
-import { replay, add, empty, fairness, chest, MIN_GAMES } from './stats.mjs';
+import { replay, add, empty, fairness, chest, tag, MIN_GAMES } from './stats.mjs';
 const $ = s => document.querySelector(s);
 const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const NAMES = { gold: 'złote', silver: 'srebrne', bronze: 'brązowe' }, ONE = { gold: 'Złota', silver: 'Srebrna', bronze: 'Brązowa' };
@@ -43,25 +43,43 @@ async function every() {
   try { const r = await fetch('api/stats'); if (!r.ok) throw 0; show(out, await r.json()); }
   catch { out.replaceChildren(el('p', 'why', 'Nie udało się wczytać wspólnych statystyk. Odśwież stronę za chwilę.')); }
 }
-let limit = 20;
+let limit = 20, who = 'all', others = [], failed = false;
+async function fetchOthers() {
+  try { const r = await fetch('api/games'); if (!r.ok) throw 0; others = await r.json(); failed = false; } catch { failed = true; }
+  list();
+}
 function mine() {
-  const all = Games.all(), ok = all.map(g => [g, replay(g)]).filter(x => x[1]);
-  show($('#mine .out'), ok.reduce((a, x) => add(a, x[1]), empty()));
-  const L = $('#list'); L.replaceChildren(); L.hidden = !ok.length; if (!ok.length) return;
-  L.append(el('h2', '', 'Ostatnie partie'));
-  const t = el('table'), h = el('tr'); ['Kiedy', 'Skrzynia', 'Punkty', ''].forEach(x => h.append(el('th', '', x))); t.append(h);
-  for (const [g] of ok.slice(-limit).reverse()) {
-    const r = el('tr'), b = el('button', '', 'Usuń'), k = el('td'); k.append(el('span', `dot ${chest(g.pts)}`), ONE[chest(g.pts)]);
-    b.setAttribute('aria-label', `Usuń partię: ${g.pts} pkt`);
-    b.onclick = async () => {
-      if (b.textContent === 'Usuń') { b.textContent = 'Na pewno usunąć?'; setTimeout(() => { b.textContent = 'Usuń'; }, 4000); return; }
-      try { await Games.remove(g); mine(); every(); } catch { b.textContent = 'Brak połączenia, spróbuj później'; }
-    };
-    const d = el('td'); d.append(b);
-    r.append(el('td', '', new Date(g.at).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })), k, el('td', '', String(g.pts)), d); t.append(r);
+  show($('#mine .out'), Games.all().map(replay).filter(Boolean).reduce(add, empty()));
+  list();
+}
+function remove(g, b) {
+  return async () => {
+    if (b.textContent === 'Usuń') { b.textContent = 'Na pewno usunąć?'; setTimeout(() => { b.textContent = 'Usuń'; }, 4000); return; }
+    try { await Games.remove(g); others = others.filter(o => o.tag !== tag(g.id)); mine(); every(); } catch { b.textContent = 'Brak połączenia, spróbuj później'; }
+  };
+}
+const FILTER = [['all', 'Wszystkie'], ['mine', 'Moje'], ['others', 'Inni']];
+function list() {
+  const own = Games.all().filter(replay), tags = new Set(own.map(g => tag(g.id)));
+  const rows = [...own.map(g => ({ ...g, own: true })), ...others.filter(o => !tags.has(o.tag))].sort((a, b) => b.at - a.at);
+  const L = $('#list'); L.hidden = !rows.length && !failed;
+  if (!L.firstChild) {
+    const f = el('div', 'filter'); f.setAttribute('role', 'group'); f.setAttribute('aria-label', 'Czyje partie pokazać');
+    for (const [k, t] of FILTER) { const b = el('button', '', t); b.onclick = () => { who = k; limit = 20; list(); }; f.append(b); }
+    const h = el('div', 'head'); h.append(el('h2', '', 'Ostatnie partie'), f); L.append(h, el('div', 'rows'));
   }
-  L.append(t);
-  if (ok.length > limit) { const m = el('button', 'more', 'Pokaż więcej'); m.onclick = () => { limit += 50; mine(); }; L.append(m); }
+  L.querySelectorAll('.filter button').forEach((b, i) => b.setAttribute('aria-pressed', FILTER[i][0] === who));
+  const box = L.querySelector('.rows'), sel = rows.filter(g => who === 'all' || (who === 'mine') === !!g.own); box.replaceChildren();
+  if (failed && who !== 'mine') box.append(el('p', 'why', 'Nie udało się wczytać partii innych graczy. Odśwież stronę za chwilę.'));
+  if (!sel.length) { if (!failed || who === 'mine') box.append(el('p', 'why', who === 'mine' ? 'Nie masz jeszcze zapisanych partii.' : 'Nikt inny nie zapisał jeszcze partii.')); return; }
+  const t = el('table'), h = el('tr'); ['Kiedy', 'Czyja', 'Skrzynia', 'Punkty', ''].forEach(x => h.append(el('th', '', x))); t.append(h);
+  for (const g of sel.slice(0, limit)) {
+    const r = el('tr', g.own ? 'own' : ''), k = el('td'), d = el('td'); k.append(el('span', `dot ${chest(g.pts)}`), ONE[chest(g.pts)]);
+    if (g.own) { const b = el('button', '', 'Usuń'); b.setAttribute('aria-label', `Usuń partię: ${g.pts} pkt`); b.onclick = remove(g, b); d.append(b); }
+    r.append(el('td', '', new Date(g.at).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })), el('td', '', g.own ? 'Moja' : 'Inni'), k, el('td', '', String(g.pts)), d); t.append(r);
+  }
+  box.append(t);
+  if (sel.length > limit) { const m = el('button', 'more', 'Pokaż więcej'); m.onclick = () => { limit += 50; list(); }; box.append(m); }
 }
 $('#share').checked = Games.share; $('#share').onchange = e => { Games.share = e.target.checked; };
-mine(); Games.sync().finally(every);
+mine(); Games.sync().finally(() => { every(); fetchOthers(); });

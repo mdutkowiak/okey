@@ -99,7 +99,12 @@ dialog button:not(.do){width:100%;background:none;border:1px solid #9aa79b;borde
 .heat .c2{color:#2b2208}
 .heat b{display:block;font:600 1.15rem/1.1 Grenze,serif}
 .heat i{font-style:normal;font-size:.85rem;font-variant-numeric:tabular-nums}
-#list th:nth-child(2),#list td:nth-child(2){text-align:left}
+#list th:nth-child(-n+3),#list td:nth-child(-n+3){text-align:left}
+#list .own td:nth-child(2){font-weight:700}
+.head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1rem;margin-bottom:.6rem}
+.filter{display:flex;gap:.4rem}
+.filter button{background:none;border:1px solid #9aa79b;border-radius:4px;padding:.2rem .7rem}
+.filter [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--slip)}
 .dot{display:inline-block;width:.8rem;height:.8rem;border-radius:2px;margin-right:.5rem;vertical-align:-.05rem}
 .more{margin-top:1rem;background:none;border:1px solid #9aa79b;border-radius:4px;padding:.4rem 1rem}
 .notes{grid-column:1/-1;color:var(--dim);max-width:75ch}
@@ -108,7 +113,6 @@ dialog button:not(.do){width:100%;background:none;border:1px solid #9aa79b;borde
 .share input{width:1.1rem;height:1.1rem;vertical-align:-.15rem;margin-right:.35rem}
 [hidden]{display:none!important}
 @media(max-width:52rem){.hist{grid-template-columns:minmax(0,1fr)}.slip{padding:1.1rem 1rem}.chests{gap:.8rem}}
-#list h2{margin-bottom:.5rem}
 .giveup{margin-top:.9rem;padding:.85rem 1rem;background:#dfe4d6;border-radius:4px}
 .giveup button{margin-top:.6rem;width:100%;background:none;border:1px solid var(--ink);border-radius:4px;padding:.5rem 1rem;font-weight:700}
 .giveup button:hover{background:#d0d7c5}

@@ -54,6 +54,8 @@ docker compose cp okey:/data/games.jsonl ./games-kopia.jsonl
 
 Serwer przyjmuje do 120 zmian na godzinę z jednego adresu (`GAMES_PER_HOUR`). Reverse proxy powinno przekazywać nagłówek `X-Real-IP`, inaczej limit będzie wspólny dla wszystkich.
 
+Lista ostatnich partii pokazuje też partie innych graczy: czas i wynik, bez możliwości usunięcia.
+
 ## Jak używać
 
 1. Kliknij na planszy pięć kart z ręki.

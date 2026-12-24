@@ -49,7 +49,14 @@ with sync_playwright() as p:
     # bez udostępniania
     pg.click("text=Historia"); pg.wait_for_selector("#every dl"); pg.uncheck("#share"); pg.click("text=Wróć do gry"); game(); assert mine()==3 and total()==t0+2; print("bez udostępniania:",pg.inner_text("#advice .why"))
     pg.click("text=Historia"); pg.wait_for_selector("#every dl"); pg.check("#share"); pg.reload(); pg.wait_for_selector("#every dl"); assert total()==t0+2
+    pg.wait_for_function("document.querySelectorAll('#list td').length>15")
     if out: pg.screenshot(path=out+"/hist.png",full_page=True); pg.set_viewport_size({"width":390,"height":800}); pg.screenshot(path=out+"/hist-m.png",full_page=True); assert pg.evaluate("document.documentElement.scrollWidth")<=390
-    r=pg.locator("#list tr").last.locator("button"); r.click(); r.click(); pg.wait_for_function("document.querySelectorAll('#list tr').length===3"); assert total()==t0+1 and mine()==2
+    F=lambda t:pg.click(f"#list .filter button:text-is('{t}')")
+    who=lambda:pg.evaluate("[...document.querySelectorAll('#list td:nth-child(2)')].map(e=>e.textContent)")
+    pg.wait_for_function("document.querySelectorAll('#list td').length>15"); assert who().count("Moja")==3 and "Inni" in who(),who()
+    F("Inni"); assert set(who())=={"Inni"} and pg.locator("#list .rows td button").count()==0
+    F("Moje"); assert who()==["Moja"]*3
+    r=pg.locator("#list tr").last.locator("button"); r.click(); r.click(); pg.wait_for_function("document.querySelectorAll('#list tr').length===3");
+    F("Wszystkie"); assert who().count("Moja")==2; assert total()==t0+1 and mine()==2
     pg.goto(U); pg.wait_for_timeout(500)
     print("błędy:",errs); assert not errs; print("historia ok")

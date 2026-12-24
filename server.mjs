@@ -5,7 +5,7 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { replay, empty, add } from './site/stats.mjs';
+import { replay, empty, add, tag } from './site/stats.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'site');
 const DATA = process.env.DATA_DIR || './data', FILE = path.join(DATA, 'games.jsonl');
@@ -25,9 +25,12 @@ files.set('/', files.get('/index.html')); files.set('/historia', files.get('/his
 fs.mkdirSync(DATA, { recursive: true });
 const games = new Map();
 if (fs.existsSync(FILE)) for (const l of fs.readFileSync(FILE, 'utf8').split('\n')) if (l) {
-  try { const g = JSON.parse(l); if (g.del) games.delete(g.id); else { const r = replay(g); if (r) games.set(g.id, r); } } catch { console.error('Pomijam uszkodzony wiersz w games.jsonl'); }
+  try { const g = JSON.parse(l); if (g.del) games.delete(g.id); else { const r = replay(g); if (r) games.set(g.id, { ...r, at: Date.parse(g.at) || 0 }); } } catch { console.error('Pomijam uszkodzony wiersz w games.jsonl'); }
 }
-let total = null;
+let total = null, latest = null;
+const changed = () => { total = latest = null; };
+/* ostatnie partie wszystkich graczy: tylko skrót, czas i wynik */
+const recent = () => latest ||= [...games].map(([id, r]) => ({ tag: tag(id), at: r.at, pts: r.pts })).sort((a, b) => b.at - a.at).slice(0, 300);
 const stats = () => total ||= [...games.values()].reduce(add, empty());
 function store(row) { fs.appendFileSync(FILE, JSON.stringify(row) + '\n'); }
 
@@ -47,6 +50,7 @@ function body(q) {
 
 async function api(q, s, url) {
   if (url === '/api/stats' && q.method === 'GET') return json(s, 200, stats());
+  if (url === '/api/games' && q.method === 'GET') return json(s, 200, recent());
   const site = q.headers['sec-fetch-site'];
   if (site && site !== 'same-origin') return json(s, 403, { error: 'Zapis tylko ze strony Okey.' });
   if (url === '/api/games' && q.method === 'POST') {
@@ -54,14 +58,15 @@ async function api(q, s, url) {
     let g; try { g = JSON.parse(await body(q)); } catch { return json(s, 400, { error: 'Nieczytelny zapis partii.' }); }
     const r = g && ID.test(g.id) ? replay(g) : null;
     if (!r) return json(s, 422, { error: 'Zapis partii nie zgadza się z zasadami.' });
-    store({ id: g.id, at: new Date().toISOString(), pts: g.pts, ...(r.early && g.est !== undefined && { est: g.est }), rounds: g.rounds.map(({ d, m }) => ({ d, m })) });
-    games.set(g.id, r); total = null;
+    const at = new Date();
+    store({ id: g.id, at: at.toISOString(), pts: g.pts, ...(r.early && g.est !== undefined && { est: g.est }), rounds: g.rounds.map(({ d, m }) => ({ d, m })) });
+    games.set(g.id, { ...r, at: +at }); changed();
     return json(s, 201, { ok: true });
   }
   if (url.startsWith('/api/games/') && q.method === 'DELETE') {
     const id = url.slice(11);
     if (!allowed(q)) return json(s, 429, { error: 'Za dużo zmian w ciągu godziny.' });
-    if (games.delete(id)) { store({ id, del: true }); total = null; }
+    if (games.delete(id)) { store({ id, del: true }); changed(); }
     return json(s, 200, { ok: true });
   }
   json(s, 404, { error: 'Nie ma takiego adresu.' });
